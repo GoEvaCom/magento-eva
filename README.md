@@ -29,6 +29,16 @@ bin/magento setup:upgrade
 bin/magento cache:flush
 ```
 
+To install a version not yet published on Packagist (e.g. a release branch), point Composer
+at the GitHub repository first:
+
+```bash
+bin/composer config repositories.goevacom vcs https://github.com/GoEvaCom/magento-eva
+bin/composer require goevacom/magento-integration:"dev-<branch-name>"
+```
+
+then run the same `module:enable` / `setup:upgrade` / `cache:flush` commands.
+
 The `is_eva_deliverable` product attribute ("Livraison Express") is created automatically by a
 data patch during `setup:upgrade`. If it is ever missing, you can manage it manually:
 
