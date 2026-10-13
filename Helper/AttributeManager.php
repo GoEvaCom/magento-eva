@@ -8,8 +8,13 @@ use Magento\Eav\Setup\EavSetup;
 class AttributeManager
 {
     const ATTRIBUTE_CODE = 'is_eva_deliverable';
+
     /**
-     * Get attribute configuration
+     * Configuration of the module's single product attribute: an OPTIONAL
+     * yes/no backend flag, default "no". Deliberately not required (product
+     * imports and API saves that omit it must keep working), not searchable
+     * or filterable (it is a fulfillment flag, not a storefront-facing
+     * property), and not a system attribute (merchants may remove it).
      *
      * @return array
      */
@@ -26,17 +31,17 @@ class AttributeManager
             'source' => 'Magento\Eav\Model\Entity\Attribute\Source\Boolean',
             'global' => ScopedAttributeInterface::SCOPE_GLOBAL,
             'visible' => true,
-            'required' => true,
+            'required' => false,
             'user_defined' => true,
             'default' => '0',
-            'searchable' => true,
-            'filterable' => true,
+            'searchable' => false,
+            'filterable' => false,
             'comparable' => false,
             'visible_on_front' => false,
             'used_in_product_listing' => true,
             'unique' => false,
             'apply_to' => '',
-            'system' => true,
+            'system' => false,
             'group' => 'General',
             'sort_order' => 1000,
             'note' => 'Enable to make the product deliverable with Eva'

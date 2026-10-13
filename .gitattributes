@@ -1,0 +1,6 @@
+# Keep the composer dist (what merchants install) to the module itself.
+/demo           export-ignore
+/docs           export-ignore
+/.gitignore     export-ignore
+/.gitattributes export-ignore
+/.DS_Store      export-ignore

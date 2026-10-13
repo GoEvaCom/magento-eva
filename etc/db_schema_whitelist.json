@@ -1,0 +1,27 @@
+{
+    "quote": {
+        "column": {
+            "eva_delivery_note": true
+        }
+    },
+    "sales_order": {
+        "column": {
+            "eva_ride_id": true,
+            "eva_tracking_url": true,
+            "eva_delivery_note": true,
+            "eva_pickup_branch": true
+        },
+        "index": {
+            "SALES_ORDER_EVA_RIDE_ID": true
+        }
+    },
+    "sales_shipment": {
+        "column": {
+            "eva_ride_id": true,
+            "eva_tracking_url": true
+        },
+        "index": {
+            "SALES_SHIPMENT_EVA_RIDE_ID": true
+        }
+    }
+}

@@ -9,8 +9,13 @@
             </argument>
         </arguments>
     </type>
-    <preference for="GoEvaCom\Integration\Api\WebhookInterface"
-                type="GoEvaCom\Integration\Model\Webhook"/>
-     <preference for="GoEvaCom\Integration\Api\DeliveryNotesInterface"
+    <preference for="GoEvaCom\Integration\Api\DeliveryNotesInterface"
                 type="GoEvaCom\Integration\Model\DeliveryNotes" />
+    <!-- Branch/pickup-origin resolution. The configurable resolver routes to the mode
+         selected in the admin configuration: per store view (default) or store-locator
+         cookie (single website, multiple branches — config-only).
+         Merchants with a bespoke store-selection mechanism can still replace this
+         preference with their own OriginResolverInterface implementation. -->
+    <preference for="GoEvaCom\Integration\Api\OriginResolverInterface"
+                type="GoEvaCom\Integration\Model\OriginResolver\ConfigurableOriginResolver" />
 </config>

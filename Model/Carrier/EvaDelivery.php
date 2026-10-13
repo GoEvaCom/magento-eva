@@ -1,44 +1,52 @@
 <?php
 namespace GoEvaCom\Integration\Model\Carrier;
 
-use Exception;
+use GoEvaCom\Integration\Api\OriginResolverInterface;
+use GoEvaCom\Integration\Helper\IntegrationManager;
+use GoEvaCom\Integration\Model\ItemFulfillment;
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Quote\Model\Quote\Address\RateRequest;
-use Magento\Shipping\Model\Rate\Result;
+use Magento\Quote\Model\Quote\Address\RateResult\ErrorFactory;
+use Magento\Quote\Model\Quote\Address\RateResult\MethodFactory;
 use Magento\Shipping\Model\Carrier\AbstractCarrier;
 use Magento\Shipping\Model\Carrier\CarrierInterface;
-use GoEvaCom\Integration\Helper\AttributeManager;
+use Magento\Shipping\Model\Rate\ResultFactory;
+use Psr\Log\LoggerInterface;
 
 class EvaDelivery extends AbstractCarrier implements CarrierInterface
 {
-    const CARRIER_CODE = 'evadelivery';
+    public const CARRIER_CODE = 'evadelivery';
+
     protected $_code = self::CARRIER_CODE;
     protected $rateResultFactory;
     protected $rateMethodFactory;
-    protected $httpClientFactory;
     protected $helper;
-    protected $quote;
-    protected $attributeManager;
+    protected $originResolver;
+    protected $itemFulfillment;
+
+    /**
+     * Per-request quote memoization (see collectRates).
+     *
+     * @var array<string, array|null>
+     */
+    private $quoteCache = [];
 
     public function __construct(
-        \Magento\Framework\App\Config\ScopeConfigInterface $scopeConfig,
-        \Magento\Quote\Model\Quote\Address\RateResult\ErrorFactory $rateErrorFactory,
-        \Psr\Log\LoggerInterface $logger,
-        \Magento\Shipping\Model\Rate\ResultFactory $rateResultFactory,
-        \Magento\Quote\Model\Quote\Address\RateResult\MethodFactory $rateMethodFactory,
-        \Magento\Framework\HTTP\Client\CurlFactory $httpClientFactory,
-        \GoEvaCom\Integration\Helper\IntegrationManager $helper,
-        \Magento\Checkout\Model\Session $checkoutSession,
-        \Magento\Quote\Model\Quote $quote,
-        AttributeManager $attributeManager,
+        ScopeConfigInterface $scopeConfig,
+        ErrorFactory $rateErrorFactory,
+        LoggerInterface $logger,
+        ResultFactory $rateResultFactory,
+        MethodFactory $rateMethodFactory,
+        IntegrationManager $helper,
+        OriginResolverInterface $originResolver,
+        ItemFulfillment $itemFulfillment,
         array $data = []
     ) {
         $this->rateResultFactory = $rateResultFactory;
         $this->rateMethodFactory = $rateMethodFactory;
-        $this->httpClientFactory = $httpClientFactory;
         $this->helper = $helper;
-        $this->checkoutSession = $checkoutSession;
-        $this->quote = $quote;
-        $this->attributeManager = $attributeManager;
+        $this->originResolver = $originResolver;
+        $this->itemFulfillment = $itemFulfillment;
 
         parent::__construct($scopeConfig, $rateErrorFactory, $logger, $data);
     }
@@ -49,30 +57,89 @@ class EvaDelivery extends AbstractCarrier implements CarrierInterface
             return false;
         }
 
-        if (!$this->hasEligibleProducts($request)) {
+        $deliverableItems = $this->getDeliverableItems($request);
+        if (empty($deliverableItems)) {
             return false;
         }
 
-        $result = $this->rateResultFactory->create();
-        
-        try {
-            $quote = $this->getQuoteFromAPI($request);
-            
-            if ($quote && isset($quote['price'])) {
-                $method = $this->rateMethodFactory->create();
-                $method->setCarrier($this->_code);
-                $method->setCarrierTitle($this->getConfigData('title'));
-                $method->setMethod($this->_code);
-                $method->setMethodTitle($this->getConfigData('name'));
-                $method->setPrice($quote['price']);
-                $method->setCost($quote['price']);
-                
-                $result->append($method);
-            }
-        } catch (\Exception $e) {
-            $this->_logger->error('Eva Delivery Integration Error: ' . $e->getMessage());
+        // A postal code is enough to quote (cart "estimate shipping" blocks send only
+        // country/region/postcode). Stay silent until at least the postal code is known —
+        // including whitespace-only defaults some estimators send before any input.
+        if (!trim((string)$request->getDestPostcode())) {
             return false;
         }
+
+        $storeId = $request->getStoreId();
+
+        // Gradual rollout: only offer Eva inside the branch's allowed zones (FSAs / postal codes).
+        $zones = $this->originResolver->getAllowedZones($storeId, $request);
+        if (!$this->helper->matchesZones((string)$request->getDestPostcode(), $zones)) {
+            return $this->unavailableResult(__(
+                $this->getConfigData('specificerrmsg')
+                    ?: 'Express delivery is not available for this postal code.'
+            ));
+        }
+
+        $pickupItems = $this->buildPickupItems($deliverableItems, $request->getStoreId());
+        if (empty($pickupItems)) {
+            return false;
+        }
+
+        // Merchant-set price: no quote API call, the merchant absorbs or
+        // margins the difference with Eva's real ride cost.
+        if ($this->getConfigData('price_mode') === \GoEvaCom\Integration\Model\Config\Source\PriceMode::MODE_FIXED) {
+            return $this->buildResult((float)$this->getConfigData('fixed_price'));
+        }
+
+        $toAddress = $this->buildDestinationAddress($request);
+        $fromAddress = $this->originResolver->getPickupAddress($storeId, $request);
+
+        // Magento collects rates several times per checkout step (totals,
+        // shipping, payment): memoize identical quotes for the request so Eva
+        // is called once per origin/destination/content, and a failure is not
+        // retried within the same request.
+        $cacheKey = hash('sha256', json_encode([$fromAddress, $toAddress, $pickupItems]));
+        if (!array_key_exists($cacheKey, $this->quoteCache)) {
+            try {
+                $this->quoteCache[$cacheKey] = $this->helper->getDeliveryQuote(
+                    $pickupItems,
+                    $toAddress,
+                    $storeId,
+                    $fromAddress
+                );
+            } catch (\Exception $e) {
+                $this->_logger->error('Eva Delivery: quote request failed: ' . $e->getMessage());
+                $this->quoteCache[$cacheKey] = null;
+            }
+        }
+        $quote = $this->quoteCache[$cacheKey];
+
+        if (!$quote || !isset($quote['price'])) {
+            return $this->unavailableResult(__(
+                $this->getConfigData('unavailablemsg')
+                    ?: 'Express delivery is currently unavailable for this address.'
+            ));
+        }
+
+        return $this->buildResult((float)$quote['price']);
+    }
+
+    /**
+     * @param float $price
+     * @return \Magento\Shipping\Model\Rate\Result
+     */
+    private function buildResult($price)
+    {
+        $method = $this->rateMethodFactory->create();
+        $method->setCarrier($this->_code);
+        $method->setCarrierTitle($this->getConfigData('title'));
+        $method->setMethod($this->_code);
+        $method->setMethodTitle($this->getConfigData('name'));
+        $method->setPrice($price);
+        $method->setCost($price);
+
+        $result = $this->rateResultFactory->create();
+        $result->append($method);
 
         return $result;
     }
@@ -82,103 +149,124 @@ class EvaDelivery extends AbstractCarrier implements CarrierInterface
         return [$this->_code => $this->getConfigData('name')];
     }
 
-    private function getQuoteFromAPI(RateRequest $request)
+    /**
+     * When "Show Method if Not Applicable" is enabled, return the method as
+     * unavailable with an explanatory message (the same UX as core carriers with
+     * showmethod/specificerrmsg) instead of hiding it silently.
+     *
+     * @param \Magento\Framework\Phrase|string $message
+     * @return \Magento\Shipping\Model\Rate\Result|false
+     */
+    private function unavailableResult($message)
     {
-        $is_live = $this->getConfigData('islive');
-        $apiUrl = $is_live ? $this->getConfigData('produrl') : $this->getConfigData('stagingurl');
-        $apiKey = $is_live ? $this->getConfigData('prodtoken') : $this->getConfigData('stagingtoken');
-    
-        if (!$apiKey) {
-            throw new \Exception('[Carrier] Eva API key missing');
+        if (!$this->getConfigFlag('showmethod')) {
+            return false;
         }
 
-        $pickupItems = [];
-        $allItems = $request->getAllItems();
+        $error = $this->_rateErrorFactory->create();
+        $error->setCarrier($this->_code);
+        $error->setCarrierTitle($this->getConfigData('title'));
+        $error->setErrorMessage($message);
 
-        if ($allItems) {
-            foreach ($allItems as $item) {
+        $result = $this->rateResultFactory->create();
+        $result->append($error);
 
-                
-                if ($item->getParentItem()) {
-                    continue;
-                }
-                
-                if (!$item->getName()) {
-                    continue;
-                }
-                
-                $pickupItems[] = [
-                    'name' => $item->getName(),
-                    'category' => 'General',
-                    'weight' => (float)$item->getWeight(),
-                    'length' => (float)($item->getProduct()->getLength() ?: 0),
-                    'width' => (float)($item->getProduct()->getWidth() ?: 0),
-                    'height' => (float)($item->getProduct()->getHeight() ?: 0),
-                    'quantity' => (int)$item->getQty()
-                ];
-            }
-        }
-        
-        if (empty($pickupItems)) {
-            throw new \Exception('[Carrier] No valid pickup items found');
-        }
-
-        $storeAddress = $this->helper->getStoreAddress();
-        $storeCity = $this->helper->getStoreCity();
-        $storePostcode = $this->helper->getStorePostcode();
-        
-        if (!$storeAddress || !$storeCity || !$storePostcode) {
-            throw new \Exception('[Carrier] Store address information incomplete');
-        }
-        
-        if (!$request->getDestStreet() || !$request->getDestCity() || !$request->getDestPostcode()) {
-            throw new \Exception('[Carrier] Destination address information incomplete');
-        }
-
-        $client = $this->httpClientFactory->create();
-        
-        $headers = [
-            'Authorization: Bearer ' . $apiKey,
-            'Content-Type: application/json'
-        ];
-
-        $data = [
-            'ride_type_id' => 2,
-            'vehicle_type_id' => 1,
-            'from_address' => $storeAddress . ', ' . $storeCity . ', ' . $storePostcode,
-            'to_address' => $request->getDestStreet() . ', ' . $request->getDestCity() . ', ' . $request->getDestPostcode(),
-            'pickup_items' => $pickupItems
-        ];
-
-        $client->setOption(CURLOPT_HTTPHEADER, $headers);
-        $client->setOption(CURLOPT_RETURNTRANSFER, true);
-        $client->setOption(CURLOPT_TIMEOUT, 30);
-        $client->post($apiUrl . '/api/v3/rides/quotes', json_encode($data));
-        
-        $response = $client->getBody();
-        $httpCode = $client->getStatus();
-        
-        if ($httpCode === 200) {
-            $eva_quote = json_decode($response, true);
-
-            return array('price' => $eva_quote['total_price'] / 100);
-        }
-        
-        throw new \Exception('API request failed: ' . $httpCode . ' - ' . $response);
+        return $result;
     }
 
-    private function hasEligibleProducts(RateRequest $request)
+    /**
+     * Geocodable destination from whatever the request carries. Cart estimators send
+     * only country/region/postcode; checkout sends the full address. The country is
+     * always appended so a bare postal code still geocodes unambiguously.
+     *
+     * @param RateRequest $request
+     * @return string
+     */
+    private function buildDestinationAddress(RateRequest $request)
     {
-        $attributeCode = $this->attributeManager->getAttributeCode();
-        
-        foreach ($request->getAllItems() as $item) {
+        $address = implode(', ', array_filter([
+            $request->getDestStreet(),
+            $request->getDestCity(),
+            $request->getDestRegionCode(),
+            $request->getDestPostcode(),
+            $request->getDestCountryId() === 'CA' ? 'Canada' : $request->getDestCountryId(),
+        ]));
+
+        // Postal codes pasted from emails/chats often carry non-breaking or
+        // other exotic spaces, which can make geocoding fail downstream.
+        return trim((string)preg_replace('/\s+/u', ' ', $address));
+    }
+
+    /**
+     * Build the Eva pickup_items payload from the given items (metric units).
+     *
+     * @param \Magento\Framework\DataObject[] $items
+     * @param int|null $storeId
+     * @return array
+     */
+    private function buildPickupItems(array $items, $storeId = null)
+    {
+        $pickupItems = [];
+
+        foreach ($items as $item) {
             $product = $item->getProduct();
-            
-            if ($product->getData($attributeCode) == 0) {
-                return false;
-            }
+            $pickupItems[] = [
+                'name' => $item->getName(),
+                'category' => 'General',
+                'weight' => $this->helper->convertWeightToKg((float)$item->getWeight(), $storeId),
+                'length' => (float)($product->getLength() ?: 0),
+                'width' => (float)($product->getWidth() ?: 0),
+                'height' => (float)($product->getHeight() ?: 0),
+                'quantity' => (int)$item->getQty(),
+            ];
         }
-        
-        return true;
+
+        return $pickupItems;
+    }
+
+    /**
+     * The cart items Eva would deliver, or [] when the method must not show.
+     *
+     * Whole-cart mode (default): every product in the cart must be flagged
+     * Eva-deliverable, and the whole cart is quoted.
+     *
+     * Per-item mode (mixed fulfillment, e.g. store-locator merchants): the
+     * quote covers the Eva-deliverable subset — restricted to the customer's
+     * explicit per-item choices once any exist (ItemFulfillment flags set by
+     * the merchant's cart UI). Choosing another method for every item hides
+     * Eva instead of quoting an empty ride.
+     *
+     * @param RateRequest $request
+     * @return \Magento\Framework\DataObject[]
+     */
+    private function getDeliverableItems(RateRequest $request)
+    {
+        $items = [];
+        foreach ($request->getAllItems() ?: [] as $item) {
+            if ($item->getParentItem() || !$item->getName()) {
+                continue;
+            }
+            $items[] = $item;
+        }
+        if (empty($items)) {
+            return [];
+        }
+
+        if (!$this->itemFulfillment->isPerItemMode($request->getStoreId())) {
+            foreach ($items as $item) {
+                if (!$this->itemFulfillment->isEligible($item)) {
+                    return [];
+                }
+            }
+
+            return $items;
+        }
+
+        return array_values(array_filter(
+            $items,
+            function ($item) use ($request) {
+                return $this->itemFulfillment->participates($item, $request->getStoreId());
+            }
+        ));
     }
 }

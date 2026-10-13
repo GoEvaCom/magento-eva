@@ -32,4 +32,3 @@ class ValidateToken extends Field
         return $this->getUrl('evadelivery/system_config/validatetoken');
     }
 }
-?>

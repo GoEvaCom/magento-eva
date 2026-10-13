@@ -5,38 +5,170 @@
         <section id="carriers">
             <group id="evadelivery" translate="label" type="text" sortOrder="150" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Eva</label>
+
+                <!-- Basics -->
                 <field id="active" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Enabled</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
-                <field id="title" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                <field id="title" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Title</label>
+                    <comment>Carrier name shown at checkout.</comment>
                 </field>
-                <field id="name" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                <field id="name" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Method Name</label>
+                    <comment>Method name shown next to the price at checkout.</comment>
                 </field>
-                <field id="islive" translate="label" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Run in production</label>
+
+                <!-- Environment and token -->
+                <field id="islive" translate="label comment" type="select" sortOrder="40" showInDefault="1">
+                    <label>Run in Production</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>No = Eva staging environment (test rides, no charges). Yes = production (real deliveries).</comment>
                 </field>
-                <field id="prodtoken" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                <field id="prodtoken" translate="label comment" type="text" sortOrder="50" showInDefault="1" canRestore="1">
                     <label>Production Token</label>
                     <backend_model>GoEvaCom\Integration\Model\Config\Backend\TokenValidator</backend_model>
+                    <comment>Issued by Eva. Checked against the production API on save.</comment>
                     <depends>
                         <field id="islive">1</field>
                     </depends>
                 </field>
-                <field id="stagingtoken" translate="label" type="text" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                <field id="stagingtoken" translate="label comment" type="text" sortOrder="60" showInDefault="1" canRestore="1">
                     <label>Staging Token</label>
                     <backend_model>GoEvaCom\Integration\Model\Config\Backend\TokenValidator</backend_model>
+                    <comment>Issued by Eva. Checked against the staging API on save.</comment>
                     <depends>
                         <field id="islive">0</field>
                     </depends>
                 </field>
-                <field id="validate_token" translate="label" type="text" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="1">
+                <field id="validate_token" translate="label comment" type="text" sortOrder="70" showInDefault="1">
                     <label>Token Validation</label>
                     <frontend_model>GoEvaCom\Integration\Block\Adminhtml\System\Config\ValidateToken</frontend_model>
-                    <comment>Click the button to validate your API token.</comment>
+                    <comment>Checks the token and shows the webhook URL to give to the Eva team.</comment>
+                </field>
+
+                <!-- Booking -->
+                <field id="price_mode" translate="label comment" type="select" sortOrder="35" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Price Mode</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\PriceMode</source_model>
+                    <comment>Live Eva quote (default) or a fixed price you set below.</comment>
+                </field>
+                <field id="fixed_price" translate="label comment" type="text" sortOrder="36" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Fixed Price</label>
+                    <frontend_class>validate-number validate-zero-or-greater</frontend_class>
+                    <comment>Charged to the customer. 0 = free delivery. Eva still bills the real ride cost.</comment>
+                    <depends>
+                        <field id="price_mode">fixed</field>
+                    </depends>
+                </field>
+
+                <field id="booking_trigger" translate="label comment" type="select" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Booking Trigger</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\BookingTrigger</source_model>
+                    <comment>One ride per shipment (default), or one ride per order when it enters the status below. See README.</comment>
+                </field>
+                <field id="booking_trigger_status" translate="label comment" type="select" sortOrder="81" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Booking Trigger Status</label>
+                    <source_model>Magento\Sales\Model\Config\Source\Order\Status</source_model>
+                    <validate>required-entry</validate>
+                    <comment>One of your existing order statuses (the module creates none). Required.</comment>
+                    <depends>
+                        <field id="booking_trigger">order_status</field>
+                    </depends>
+                </field>
+                <field id="reference_mode" translate="label comment" type="select" sortOrder="84" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Eva Reference Number</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\ReferenceMode</source_model>
+                    <comment>Number used in Eva's customer communications (SMS/email) and in store. Both numbers always travel in the ride metadata.</comment>
+                </field>
+                <field id="status_on_pickup" translate="label comment" type="select" sortOrder="82" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Status When Driver Picks Up</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\OptionalOrderStatus</source_model>
+                    <comment>Optional. Applied when the driver picks up the goods; the order state and workflow are untouched.</comment>
+                </field>
+                <field id="status_on_delivered" translate="label comment" type="select" sortOrder="83" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Status When Delivered</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\OptionalOrderStatus</source_model>
+                    <comment>Optional. Applied when Eva confirms the delivery.</comment>
+                </field>
+
+                <!-- Compatibility with per-item fulfillment storefronts (opt-in) -->
+                <field id="fulfillment_mode" translate="label comment" type="select" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Fulfillment Mode</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\FulfillmentMode</source_model>
+                    <comment>Per item: for storefronts where the customer picks a delivery method per cart item. See README.</comment>
+                </field>
+                <field id="per_item_field" translate="label comment" type="text" sortOrder="91" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Per-Item Method Field</label>
+                    <comment>Cart item attribute where your site stores each item's chosen delivery method (e.g. "shipping_method").</comment>
+                    <depends>
+                        <field id="fulfillment_mode">per_item</field>
+                    </depends>
+                </field>
+                <field id="per_item_eva_values" translate="label comment" type="text" sortOrder="92" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Per-Item Eva Values</label>
+                    <comment>Value(s) of that attribute meaning "deliver with Eva", comma-separated (e.g. "ShipByEva").</comment>
+                    <depends>
+                        <field id="fulfillment_mode">per_item</field>
+                    </depends>
+                </field>
+
+                <!-- Pickup origin (opt-in branch cookie mode) -->
+                <field id="origin_mode" translate="label comment" type="select" sortOrder="100" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Branch Resolution Mode</label>
+                    <source_model>GoEvaCom\Integration\Model\Config\Source\OriginMode</source_model>
+                    <comment>Store-locator cookie: single website where the customer's branch is stored in a cookie. See README.</comment>
+                </field>
+                <field id="branch_cookie_name" translate="label comment" type="text" sortOrder="101" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Branch Cookie Name</label>
+                    <comment>Cookie holding the customer's branch id.</comment>
+                    <depends>
+                        <field id="origin_mode">branch_cookie</field>
+                    </depends>
+                </field>
+                <field id="branches" translate="label comment" type="textarea" sortOrder="102" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Branch Definitions</label>
+                    <backend_model>GoEvaCom\Integration\Model\Config\Backend\BranchesJson</backend_model>
+                    <comment>JSON: branch id (cookie value) → name, address, phone, zones, active. Validated on save; example in README.</comment>
+                    <depends>
+                        <field id="origin_mode">branch_cookie</field>
+                    </depends>
+                </field>
+                <field id="default_branch" translate="label comment" type="text" sortOrder="103" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Default Branch</label>
+                    <comment>Used when the cookie is absent or unknown. Empty = no Eva until a branch is selected.</comment>
+                    <depends>
+                        <field id="origin_mode">branch_cookie</field>
+                    </depends>
+                </field>
+                <field id="allowed_zones" translate="label comment" type="textarea" sortOrder="104" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Allowed Delivery Zones</label>
+                    <comment>FSA prefixes (e.g. H3B) or full postal codes, one per line. Empty = no restriction.</comment>
+                    <depends>
+                        <field id="origin_mode">store_view</field>
+                    </depends>
+                </field>
+
+                <!-- Checkout display -->
+                <field id="showmethod" translate="label comment" type="select" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show Method if Not Applicable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Yes = show Eva greyed out with a message when unavailable, instead of hiding it.</comment>
+                </field>
+                <field id="specificerrmsg" translate="label comment" type="textarea" sortOrder="111" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Out-of-Zone Message</label>
+                    <comment>Shown when the destination is outside the delivery zones.</comment>
+                    <depends>
+                        <field id="showmethod">1</field>
+                    </depends>
+                </field>
+                <field id="unavailablemsg" translate="label comment" type="textarea" sortOrder="112" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Service Unavailable Message</label>
+                    <comment>Shown when Eva cannot quote right now (e.g. outside service hours).</comment>
+                    <depends>
+                        <field id="showmethod">1</field>
+                    </depends>
                 </field>
             </group>
         </section>

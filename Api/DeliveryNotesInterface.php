@@ -20,4 +20,3 @@ interface DeliveryNotesInterface
      */
     public function saveForGuest($cartId, $deliveryInstructions);
 }
-?>

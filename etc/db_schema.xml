@@ -4,4 +4,20 @@
     <table name="quote" resource="default" engine="innodb">
         <column name="eva_delivery_note" nullable="true" xsi:type="varchar" length="1024" comment="Eva Delivery Note"/>
     </table>
+    <table name="sales_order" resource="default" engine="innodb">
+        <column name="eva_ride_id" nullable="true" xsi:type="varchar" length="64" comment="Eva Ride ID"/>
+        <column name="eva_tracking_url" nullable="true" xsi:type="varchar" length="255" comment="Eva Tracking URL"/>
+        <column name="eva_delivery_note" nullable="true" xsi:type="varchar" length="1024" comment="Eva Delivery Note"/>
+        <column name="eva_pickup_branch" nullable="true" xsi:type="varchar" length="32" comment="Eva pickup branch id (store-locator cookie origin mode)"/>
+        <index referenceId="SALES_ORDER_EVA_RIDE_ID" indexType="btree">
+            <column name="eva_ride_id"/>
+        </index>
+    </table>
+    <table name="sales_shipment" resource="default" engine="innodb">
+        <column name="eva_ride_id" nullable="true" xsi:type="varchar" length="64" comment="Eva Ride ID"/>
+        <column name="eva_tracking_url" nullable="true" xsi:type="varchar" length="255" comment="Eva Tracking URL"/>
+        <index referenceId="SALES_SHIPMENT_EVA_RIDE_ID" indexType="btree">
+            <column name="eva_ride_id"/>
+        </index>
+    </table>
 </schema>

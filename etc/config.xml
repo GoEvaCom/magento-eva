@@ -8,9 +8,19 @@
                 <title>Eva</title>
                 <name>Eva Local Delivery</name>
                 <sallowspecific>0</sallowspecific>
-                <show_on_frontend>0</show_on_frontend>
+                <fulfillment_mode>cart</fulfillment_mode>
+                <per_item_field>shipping_method</per_item_field>
+                <per_item_eva_values>ShipByEva</per_item_eva_values>
+                <booking_trigger>shipment</booking_trigger>
+                <reference_mode>shipment</reference_mode>
+                <price_mode>quote</price_mode>
+                <origin_mode>store_view</origin_mode>
+                <branch_cookie_name>groupbmr_store_number</branch_cookie_name>
+                <showmethod>0</showmethod>
+                <specificerrmsg>Express delivery is not available for this postal code.</specificerrmsg>
+                <unavailablemsg>Express delivery is currently unavailable for this address.</unavailablemsg>
                 <model>GoEvaCom\Integration\Model\Carrier\EvaDelivery</model>
-                <islive>Yes</islive>
+                <islive>0</islive>
                 <produrl>https://api.goeva.com</produrl>
                 <stagingurl>https://api.athena.staging.goeva.com</stagingurl>
             </evadelivery>

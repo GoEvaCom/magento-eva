@@ -2,6 +2,7 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
     <module name="GoEvaCom_Integration">
+        <module name="Magento_Catalog"/>
         <module name="Magento_Sales"/>
         <module name="Magento_Shipping"/>
         <module name="Magento_Checkout"/>
