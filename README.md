@@ -56,7 +56,7 @@ bin/magento evadelivery:attribute:remove   # remove it
 | Enabled | website/store view | Turns the carrier on/off at checkout. |
 | Title / Method Name | website/store view | Labels shown at checkout. |
 | Run in Production | global | `No` = staging (test orders, no real drivers or charges). `Yes` = production. |
-| Production Token / Staging Token | global | API token issued by Eva, one per environment, shared by all stores. Validated on save. |
+| Production Token / Staging Token | global | API token issued by Eva, one per environment, shared by all stores. Validated on save, stored encrypted. |
 | Validate Token | global | Validates the token without saving; shows the webhook URL to give to the Eva team. |
 | Price Mode / Fixed Price | store view | **Live Eva quote** (default) or a price you set (`0` = free delivery; Eva still bills the real ride cost). |
 | Booking Trigger | website/store view | When the ride is booked: **When a shipment is created** (default — one ride per expedition) or **When the order reaches a status** (one ride per order). |

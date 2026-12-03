@@ -31,6 +31,11 @@ class ValidateToken extends Action
         $token = (string)$this->getRequest()->getParam('token');
         $isLive = (bool)$this->getRequest()->getParam('is_live');
 
+        // The obscured field posts asterisks until it is edited: validate the saved token.
+        if (preg_match('/^\*+$/', $token)) {
+            $token = $this->helper->getApiToken($isLive);
+        }
+
         if (!$token) {
             return $result->setData([
                 'success' => false,

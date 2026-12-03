@@ -107,6 +107,14 @@ code only).
 
 ### Changed
 
+- **API tokens are stored encrypted**: the Production/Staging Token fields are obscured in
+  the admin and encrypted in `core_config_data` with Magento's encryptor (still validated
+  against the Eva API on save). A data patch encrypts tokens saved as plain text by earlier
+  versions on `setup:upgrade`. The Validate Token button checks the saved token while the
+  field is left untouched.
+- **Plugin points**: `RideBooker::buildPickupItem()`, `EvaDelivery::buildPickupItems()` and
+  `EvaDelivery::getDeliverableItems()` are public, so merchants can attach Magento plugins
+  to adjust the items sent to Eva or to gate the method (e.g. on total weight or volume).
 - **The module no longer registers its webhook with Eva**: token validation (save or the
   Validate Token button) is now a read-only API call, and the button displays the site's
   fixed webhook endpoint (`https://<site>/evadelivery/webhook`) to provide to the Eva

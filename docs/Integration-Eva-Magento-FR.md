@@ -101,7 +101,7 @@ bin/magento evadelivery:attribute:remove
 | Per-Item Method Field / Per-Item Eva Values | par site/vue magasin | *Mode « Per item » seulement.* Nom du champ des articles portant le choix de livraison et valeur(s) signifiant « livrer cet article avec Eva » (insensible à la casse). Exemple : `shipping_method` (une colonne maison sur `quote_item`) et la valeur que postera la nouvelle option Eva (ex. `ShipByEva`). Vides par défaut. |
 | Price Mode / Fixed Price | par site/vue magasin | « Live Eva quote » (défaut) : le prix réel soumissionné par l'API Eva s'affiche à la caisse. « Fixed price » : le marchand fixe lui-même le prix de livraison (0 = livraison gratuite) ; Eva facture le coût réel de la course — l'écart est la marge ou la subvention du marchand. |
 | Run in Production | globale | « No » = environnement staging (commandes de test, aucun frais). « Yes » = environnement de production (livraisons réelles). Chaque environnement nécessite un jeton distinct, car ils sont indépendants. |
-| Production Token / Staging Token | globale | Jeton d'API unique fourni par Eva, partagé par tous les magasins. Le champ affiché suit le mode sélectionné. |
+| Production Token / Staging Token | globale | Jeton d'API unique fourni par Eva, partagé par tous les magasins. Le champ affiché suit le mode sélectionné. Le jeton est masqué dans l'admin et chiffré en base de données. |
 | Validate Token | globale | Vérifie la validité du jeton sans avoir à enregistrer la configuration. |
 
 Lors de l'enregistrement de la configuration (ou d'un clic sur « Validate Token »), le module

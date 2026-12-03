@@ -389,7 +389,7 @@ class RideBooker
      * @param int $storeId
      * @return array
      */
-    private function buildPickupItem($name, $weight, $qty, $product, $storeId)
+    public function buildPickupItem($name, $weight, $qty, $product, $storeId)
     {
         return [
             'name' => $name,

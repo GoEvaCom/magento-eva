@@ -420,4 +420,9 @@ class RideBookerTest extends TestCase
 
         $this->assertFalse($this->rideBooker->bookShipment($shipment));
     }
+
+    public function testBuildPickupItemStaysPublicForMerchantPlugins()
+    {
+        $this->assertTrue((new \ReflectionMethod(RideBooker::class, 'buildPickupItem'))->isPublic());
+    }
 }

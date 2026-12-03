@@ -21,6 +21,8 @@
                 <unavailablemsg>Express delivery is currently unavailable for this address.</unavailablemsg>
                 <model>GoEvaCom\Integration\Model\Carrier\EvaDelivery</model>
                 <islive>0</islive>
+                <prodtoken backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <stagingtoken backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
                 <produrl>https://api.goeva.com</produrl>
                 <stagingurl>https://api.athena.staging.goeva.com</stagingurl>
             </evadelivery>

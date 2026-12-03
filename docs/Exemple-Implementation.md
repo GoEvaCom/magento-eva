@@ -20,7 +20,7 @@ sur votre Magento, seuls les paramètres changent (section 4).
 | --- | --- | --- |
 | Enabled | Yes | — |
 | Run in Production | No | Staging d'Eva (`api.athena.staging.goeva.com`). |
-| Staging Token | *(fourni par Eva)* | Un jeton pour tout le site; validé à la sauvegarde. |
+| Staging Token | *(fourni par Eva)* | Un jeton pour tout le site; validé à la sauvegarde, chiffré en base de données. |
 | Price Mode / Fixed Price | Fixed / `14.99` | Prix affiché au client (`quote` = prix Eva en direct). |
 | Booking Trigger | When a shipment is created | Une course Eva **par expédition**. |
 | Eva Reference Number | Shipment number | Numéro vu par le client (SMS/courriels Eva) et en magasin. |

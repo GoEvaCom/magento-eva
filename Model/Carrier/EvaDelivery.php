@@ -204,7 +204,7 @@ class EvaDelivery extends AbstractCarrier implements CarrierInterface
      * @param int|null $storeId
      * @return array
      */
-    private function buildPickupItems(array $items, $storeId = null)
+    public function buildPickupItems(array $items, $storeId = null)
     {
         $pickupItems = [];
 
@@ -239,7 +239,7 @@ class EvaDelivery extends AbstractCarrier implements CarrierInterface
      * @param RateRequest $request
      * @return \Magento\Framework\DataObject[]
      */
-    private function getDeliverableItems(RateRequest $request)
+    public function getDeliverableItems(RateRequest $request)
     {
         $items = [];
         foreach ($request->getAllItems() ?: [] as $item) {

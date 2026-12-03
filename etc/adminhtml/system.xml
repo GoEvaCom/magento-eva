@@ -26,18 +26,18 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>No = Eva staging environment (test rides, no charges). Yes = production (real deliveries).</comment>
                 </field>
-                <field id="prodtoken" translate="label comment" type="text" sortOrder="50" showInDefault="1" canRestore="1">
+                <field id="prodtoken" translate="label comment" type="obscure" sortOrder="50" showInDefault="1" canRestore="1">
                     <label>Production Token</label>
                     <backend_model>GoEvaCom\Integration\Model\Config\Backend\TokenValidator</backend_model>
-                    <comment>Issued by Eva. Checked against the production API on save.</comment>
+                    <comment>Issued by Eva. Checked against the production API on save, stored encrypted.</comment>
                     <depends>
                         <field id="islive">1</field>
                     </depends>
                 </field>
-                <field id="stagingtoken" translate="label comment" type="text" sortOrder="60" showInDefault="1" canRestore="1">
+                <field id="stagingtoken" translate="label comment" type="obscure" sortOrder="60" showInDefault="1" canRestore="1">
                     <label>Staging Token</label>
                     <backend_model>GoEvaCom\Integration\Model\Config\Backend\TokenValidator</backend_model>
-                    <comment>Issued by Eva. Checked against the staging API on save.</comment>
+                    <comment>Issued by Eva. Checked against the staging API on save, stored encrypted.</comment>
                     <depends>
                         <field id="islive">0</field>
                     </depends>

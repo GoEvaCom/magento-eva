@@ -2,10 +2,11 @@
 namespace GoEvaCom\Integration\Model\Config\Backend;
 
 use GoEvaCom\Integration\Helper\IntegrationManager;
+use Magento\Config\Model\Config\Backend\Encrypted;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\App\Config\Value;
 use Magento\Framework\Data\Collection\AbstractDb;
+use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\ValidatorException;
 use Magento\Framework\Model\Context;
 use Magento\Framework\Model\ResourceModel\AbstractResource;
@@ -13,10 +14,9 @@ use Magento\Framework\Registry;
 
 /**
  * Validates the Eva API token on save (read-only API call; nothing is
- * registered or modified on Eva's side). The token stays a plain
- * admin-editable configuration value.
+ * registered or modified on Eva's side), then stores it encrypted.
  */
-class TokenValidator extends Value
+class TokenValidator extends Encrypted
 {
     protected $helper;
 
@@ -25,20 +25,31 @@ class TokenValidator extends Value
         Registry $registry,
         ScopeConfigInterface $config,
         TypeListInterface $cacheTypeList,
+        EncryptorInterface $encryptor,
         IntegrationManager $helper,
         ?AbstractResource $resource = null,
         ?AbstractDb $resourceCollection = null,
         array $data = []
     ) {
         $this->helper = $helper;
-        parent::__construct($context, $registry, $config, $cacheTypeList, $resource, $resourceCollection, $data);
+        parent::__construct(
+            $context,
+            $registry,
+            $config,
+            $cacheTypeList,
+            $encryptor,
+            $resource,
+            $resourceCollection,
+            $data
+        );
     }
 
     public function beforeSave()
     {
-        $value = $this->getValue();
+        $value = (string)$this->getValue();
 
-        if (!empty($value) && $this->isValueChanged()) {
+        // All asterisks = the obscured placeholder of an untouched field; the parent keeps the saved token.
+        if ($value !== '' && !preg_match('/^\*+$/', $value) && $this->isValueChanged()) {
             $isLive = $this->getField() === 'prodtoken';
 
             try {
@@ -48,6 +59,8 @@ class TokenValidator extends Value
             }
         }
 
-        return parent::beforeSave();
+        parent::beforeSave();
+
+        return $this;
     }
 }

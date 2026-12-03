@@ -378,4 +378,12 @@ class EvaDeliveryTest extends TestCase
 
         $this->assertSame('Brossard, J4W 2T5, Canada', $sentAddress);
     }
+
+    // ---- Extension points -------------------------------------------------
+
+    public function testItemSelectionAndPayloadStayPublicForMerchantPlugins()
+    {
+        $this->assertTrue((new \ReflectionMethod(EvaDelivery::class, 'getDeliverableItems'))->isPublic());
+        $this->assertTrue((new \ReflectionMethod(EvaDelivery::class, 'buildPickupItems'))->isPublic());
+    }
 }
